@@ -110,6 +110,9 @@
 
   <input type="text" id="arama" placeholder="Plaka ara..." oninput="aracAra()">
   <button onclick="exportToExcel()">Excel'e Aktar</button>
+  <input type="file" id="fileInput" accept=".json" style="display:none" onchange="yedekYukle(event)">
+  <button onclick="yedekAl()">Verileri Yedekle</button>
+  <button onclick="document.getElementById('fileInput').click()">Yedek Yükle</button>
 
   <table id="liste">
     <thead>
@@ -131,143 +134,170 @@
     </thead>
     <tbody></tbody>
   </table>
-
-  <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      if (localStorage.getItem("araclar")) {
-        JSON.parse(localStorage.getItem("araclar")).forEach(arac => satirEkle(arac));
-      }
-      const tema = localStorage.getItem("tema");
-      if (tema) document.documentElement.setAttribute("data-theme", tema);
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('service-worker.js');
-      }
-    });
-
-    function temaDegistir() {
-      const mevcut = document.documentElement.getAttribute("data-theme");
-      const yeniTema = mevcut === "light" ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", yeniTema);
-      localStorage.setItem("tema", yeniTema);
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    if (localStorage.getItem("araclar")) {
+      JSON.parse(localStorage.getItem("araclar")).forEach(arac => satirEkle(arac));
     }
-
-    function aracEkle() {
-      const muayeneTarihi = document.getElementById("muayene").value;
-      const sonrakiMuayene = muayeneTarihi ? ikiYilEkle(muayeneTarihi) : "";
-
-      const arac = {
-        plaka: document.getElementById("plaka").value,
-        model: document.getElementById("model").value,
-        yil: document.getElementById("yil").value,
-        vites: document.getElementById("vites").value,
-        yakit: document.getElementById("yakit").value,
-        km: document.getElementById("km").value,
-        sigorta: document.getElementById("sigorta").value,
-        muayene: muayeneTarihi,
-        sonrakiMuayene: sonrakiMuayene,
-        bakim: document.getElementById("bakim").value,
-        hasar: document.getElementById("hasar").value,
-        pasif: false
-      };
-
-      if (!arac.plaka || !arac.model) return alert("Plaka ve model boş bırakılamaz!");
-      satirEkle(arac);
-
-      const kayitli = JSON.parse(localStorage.getItem("araclar") || "[]");
-      kayitli.push(arac);
-      localStorage.setItem("araclar", JSON.stringify(kayitli));
-
-      document.querySelectorAll(".form input, .form textarea, .form select").forEach(e => e.value = "");
+    const tema = localStorage.getItem("tema");
+    if (tema) document.documentElement.setAttribute("data-theme", tema);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
     }
+  });
 
-    function ikiYilEkle(tarih) {
-      const d = new Date(tarih);
-      d.setFullYear(d.getFullYear() + 2);
-      return d.toISOString().split('T')[0];
+  function temaDegistir() {
+    const mevcut = document.documentElement.getAttribute("data-theme");
+    const yeniTema = mevcut === "light" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", yeniTema);
+    localStorage.setItem("tema", yeniTema);
+  }
+
+  function ikiYilEkle(tarih) {
+    const d = new Date(tarih);
+    d.setFullYear(d.getFullYear() + 2);
+    return d.toISOString().split('T')[0];
+  }
+
+  function aracEkle() {
+    const muayeneTarihi = document.getElementById("muayene").value;
+    const sonrakiMuayene = muayeneTarihi ? ikiYilEkle(muayeneTarihi) : "";
+
+    const arac = {
+      plaka: document.getElementById("plaka").value,
+      model: document.getElementById("model").value,
+      yil: document.getElementById("yil").value,
+      vites: document.getElementById("vites").value,
+      yakit: document.getElementById("yakit").value,
+      km: document.getElementById("km").value,
+      sigorta: document.getElementById("sigorta").value,
+      muayene: muayeneTarihi,
+      sonrakiMuayene,
+      bakim: document.getElementById("bakim").value,
+      hasar: document.getElementById("hasar").value,
+      pasif: false
+    };
+
+    if (!arac.plaka || !arac.model) return alert("Plaka ve model boş bırakılamaz!");
+    satirEkle(arac);
+
+    const kayitli = JSON.parse(localStorage.getItem("araclar") || "[]");
+    kayitli.push(arac);
+    localStorage.setItem("araclar", JSON.stringify(kayitli));
+
+    document.querySelectorAll(".form input, .form textarea, .form select").forEach(e => e.value = "");
+  }
+
+  function satirEkle(arac) {
+    const tbody = document.querySelector("#liste tbody");
+    const tr = document.createElement("tr");
+    if (arac.pasif) tr.style.opacity = "0.4";
+
+    tr.innerHTML = `
+      <td style="color: var(--highlight); font-weight: bold;">${arac.plaka}</td>
+      <td>${arac.model}</td>
+      <td>${arac.yil}</td>
+      <td>${arac.vites}</td>
+      <td><input value="${arac.yakit || ''}" onchange="guncelleDeger(this, '${arac.plaka}', 'yakit')"></td>
+      <td><input value="${arac.km}" onchange="guncelleDeger(this, '${arac.plaka}', 'km')"></td>
+      <td><input type="date" value="${arac.sigorta}" onchange="guncelleDeger(this, '${arac.plaka}', 'sigorta')"></td>
+      <td><input type="date" value="${arac.muayene}" onchange="guncelleMuayene(this, '${arac.plaka}')"></td>
+      <td>${arac.sonrakiMuayene || ''}</td>
+      <td><input value="${arac.bakim}" onchange="guncelleDeger(this, '${arac.plaka}', 'bakim')"></td>
+      <td><textarea onchange="guncelleDeger(this, '${arac.plaka}', 'hasar')">${arac.hasar}</textarea></td>
+      <td><button onclick="pasifYap('${arac.plaka}')">${arac.pasif ? 'Aktif Yap' : 'Pasif Yap'}</button></td>
+      <td><button onclick="sil('${arac.plaka}')">Sil</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  function guncelleDeger(el, plaka, key) {
+    const araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
+    const i = araclar.findIndex(x => x.plaka === plaka);
+    if (i > -1) {
+      araclar[i][key] = el.value;
+      localStorage.setItem("araclar", JSON.stringify(araclar));
     }
+  }
 
-    function satirEkle(arac) {
-      const tbody = document.querySelector("#liste tbody");
-      const tr = document.createElement("tr");
-      if (arac.pasif) tr.style.opacity = "0.4";
-
-      tr.innerHTML = `
-        <td style="color: var(--highlight); font-weight: bold;">${arac.plaka}</td>
-        <td>${arac.model}</td>
-        <td>${arac.yil}</td>
-        <td>${arac.vites}</td>
-        <td><input value="${arac.yakit || ''}" onchange="guncelleDeger(this, '${arac.plaka}', 'yakit')"></td>
-        <td><input value="${arac.km}" onchange="guncelleDeger(this, '${arac.plaka}', 'km')"></td>
-        <td><input type="date" value="${arac.sigorta}" onchange="guncelleDeger(this, '${arac.plaka}', 'sigorta')"></td>
-        <td><input type="date" value="${arac.muayene}" onchange="guncelleMuayene(this, '${arac.plaka}')"></td>
-        <td>${arac.sonrakiMuayene || ''}</td>
-        <td><input value="${arac.bakim}" onchange="guncelleDeger(this, '${arac.plaka}', 'bakim')"></td>
-        <td><textarea onchange="guncelleDeger(this, '${arac.plaka}', 'hasar')">${arac.hasar}</textarea></td>
-        <td><button onclick="pasifYap('${arac.plaka}')">${arac.pasif ? 'Aktif Yap' : 'Pasif Yap'}</button></td>
-        <td><button onclick="sil('${arac.plaka}')">Sil</button></td>
-      `;
-      tbody.appendChild(tr);
-    }
-
-    function guncelleDeger(el, plaka, key) {
-      const araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
-      const i = araclar.findIndex(x => x.plaka === plaka);
-      if (i > -1) {
-        araclar[i][key] = el.value;
-        localStorage.setItem("araclar", JSON.stringify(araclar));
-      }
-    }
-
-    function guncelleMuayene(el, plaka) {
-      const tarih = el.value;
-      const sonraki = ikiYilEkle(tarih);
-      const araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
-      const i = araclar.findIndex(x => x.plaka === plaka);
-      if (i > -1) {
-        araclar[i].muayene = tarih;
-        araclar[i].sonrakiMuayene = sonraki;
-        localStorage.setItem("araclar", JSON.stringify(araclar));
-        location.reload();
-      }
-    }
-
-    function sil(plaka) {
-      if (!confirm("Silmek istediğine emin misin?")) return;
-      let araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
-      araclar = araclar.filter(x => x.plaka !== plaka);
+  function guncelleMuayene(el, plaka) {
+    const tarih = el.value;
+    const sonraki = ikiYilEkle(tarih);
+    const araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
+    const i = araclar.findIndex(x => x.plaka === plaka);
+    if (i > -1) {
+      araclar[i].muayene = tarih;
+      araclar[i].sonrakiMuayene = sonraki;
       localStorage.setItem("araclar", JSON.stringify(araclar));
       location.reload();
     }
+  }
 
-    function pasifYap(plaka) {
-      let araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
-      const i = araclar.findIndex(x => x.plaka === plaka);
-      if (i > -1) {
-        araclar[i].pasif = !araclar[i].pasif;
-        localStorage.setItem("araclar", JSON.stringify(araclar));
+  function sil(plaka) {
+    if (!confirm("Silmek istediğine emin misin?")) return;
+    let araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
+    araclar = araclar.filter(x => x.plaka !== plaka);
+    localStorage.setItem("araclar", JSON.stringify(araclar));
+    location.reload();
+  }
+
+  function pasifYap(plaka) {
+    let araclar = JSON.parse(localStorage.getItem("araclar") || "[]");
+    const i = araclar.findIndex(x => x.plaka === plaka);
+    if (i > -1) {
+      araclar[i].pasif = !araclar[i].pasif;
+      localStorage.setItem("araclar", JSON.stringify(araclar));
+      location.reload();
+    }
+  }
+
+  function aracAra() {
+    const q = document.getElementById("arama").value.toLowerCase();
+    document.querySelectorAll("#liste tbody tr").forEach(row => {
+      row.style.display = row.children[0].textContent.toLowerCase().includes(q) ? "" : "none";
+    });
+  }
+
+  function exportToExcel() {
+    let html = "<table><tr><th>Plaka</th><th>Model</th><th>Yıl</th><th>Vites</th><th>Yakıt</th><th>KM</th><th>Sigorta</th><th>Muayene</th><th>Sonraki Muayene</th><th>Bakım</th><th>Hasar</th></tr>";
+    JSON.parse(localStorage.getItem("araclar") || "[]").forEach(a => {
+      html += `<tr><td>${a.plaka}</td><td>${a.model}</td><td>${a.yil}</td><td>${a.vites}</td><td>${a.yakit || ''}</td><td>${a.km}</td><td>${a.sigorta}</td><td>${a.muayene}</td><td>${a.sonrakiMuayene || ''}</td><td>${a.bakim}</td><td>${a.hasar}</td></tr>`;
+    });
+    html += "</table>";
+    const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "arac_listesi.xls";
+    a.click();
+  }
+
+  function yedekAl() {
+    const data = localStorage.getItem("araclar");
+    if (!data) return alert("Yedeklenecek veri bulunamadı.");
+    const blob = new Blob([data], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "araclar_yedek.json";
+    a.click();
+  }
+
+  function yedekYukle(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const json = JSON.parse(e.target.result);
+        if (!Array.isArray(json)) throw new Error("Geçersiz dosya formatı.");
+        localStorage.setItem("araclar", JSON.stringify(json));
+        alert("Veriler başarıyla yüklendi!");
         location.reload();
+      } catch (err) {
+        alert("Dosya okunamadı veya geçersiz format.");
       }
-    }
-
-    function aracAra() {
-      const q = document.getElementById("arama").value.toLowerCase();
-      document.querySelectorAll("#liste tbody tr").forEach(row => {
-        row.style.display = row.children[0].textContent.toLowerCase().includes(q) ? "" : "none";
-      });
-    }
-
-    function exportToExcel() {
-      let html = "<table><tr><th>Plaka</th><th>Model</th><th>Yıl</th><th>Vites</th><th>Yakıt</th><th>KM</th><th>Sigorta</th><th>Muayene</th><th>Sonraki Muayene</th><th>Bakım</th><th>Hasar</th></tr>";
-      JSON.parse(localStorage.getItem("araclar") || "[]").forEach(a => {
-        html += `<tr><td>${a.plaka}</td><td>${a.model}</td><td>${a.yil}</td><td>${a.vites}</td><td>${a.yakit || ''}</td><td>${a.km}</td><td>${a.sigorta}</td><td>${a.muayene}</td><td>${a.sonrakiMuayene || ''}</td><td>${a.bakim}</td><td>${a.hasar}</td></tr>`;
-      });
-      html += "</table>";
-      const blob = new Blob([html], { type: "application/vnd.ms-excel" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "arac_listesi.xls";
-      a.click();
-    }
-  </script>
+    };
+    reader.readAsText(file);
+  }
+</script>
 </body>
 </html>
